@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配布物依頼書メーカー</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <h1>配布物依頼書メーカー</h1>
+  <p>折込申込書（Excel／FAXのPDF・画像）から「配布物依頼書（京都）」を作成し、PDFでダウンロードします。</p>
+</header>
+
+<main class="layout">
+  <section class="panel">
+    <h2>1. 折込申込書を読み込む</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".xlsx,.xls,.pdf,.png,.jpg,.jpeg">
+      <span>ここにファイルをドロップ、またはクリックして選択<br><small>Excel（.xlsx）は自動で読み取ります。PDF・画像はAI読み取り（任意）または手入力。</small></span>
+    </label>
+    <div id="status" class="status" hidden></div>
+
+    <details class="ai" id="aiBox">
+      <summary>FAX（PDF・画像）をAIで読み取る設定</summary>
+      <p>Anthropic の API キーを入れると、FAXのPDF・画像の内容を Claude が読み取って下の欄に入れます。キーはこのブラウザの中だけに保存されます。共用PCでは保存しないでください。</p>
+      <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+      <label class="inline"><input type="checkbox" id="saveKey"> このブラウザに保存する</label>
+    </details>
+
+    <div id="sourceView" class="source" hidden></div>
+
+    <h2>2. 内容を確認・修正</h2>
+    <form id="form" class="form" autocomplete="off">
+      <label>版名
+        <select name="edition"><option value="">（未選択）</option><option>西南版</option><option>東南版</option><option>中央版</option></select>
+      </label>
+      <label>取扱店名<input name="toriatsukai"></label>
+      <label>営業担当<input name="tantou"></label>
+      <label class="wide">スポンサー名（広告主）<input name="advertiser"></label>
+      <label class="wide">チラシ内容<input name="chirashi"></label>
+      <label class="inline wide"><input type="checkbox" name="withChirashi"> スポンサー名の後に「/チラシ内容」を付ける</label>
+      <label>配布日（折込号）<input type="date" name="orikomiGo"></label>
+      <label>サイズ
+        <select name="size" id="sizeSel"></select>
+      </label>
+      <label>配布方法（丸を付ける項目）
+        <select name="method" id="methodSel"></select>
+      </label>
+      <label>申込部数<input type="number" name="busu" min="0"></label>
+      <label>搬入日（納品日）<input type="date" name="nouhinDate"></label>
+      <label>搬入部数（納品部数）<input type="number" name="nouhinBusu" min="0"></label>
+      <label class="wide">備考<textarea name="bikou" rows="2"></textarea></label>
+    </form>
+
+    <h3>配布グループ <small>右の依頼書のグループ番号をクリックしても追加・解除できます</small></h3>
+    <div class="groups" id="groups"></div>
+    <div class="addgroup">
+      <input type="number" id="addG" placeholder="グループ№">
+      <input type="number" id="addN" placeholder="部数（空欄＝全数）">
+      <button type="button" id="addBtn">追加</button>
+    </div>
+    <ul id="checks" class="checks"></ul>
+  </section>
+
+  <section class="panel previewPanel">
+    <div class="previewBar">
+      <h2>3. 依頼書プレビュー</h2>
+      <button type="button" id="pdfBtn" class="primary">PDFをダウンロード</button>
+    </div>
+    <div class="sheetWrap"><div id="sheet" class="sheet"></div></div>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
