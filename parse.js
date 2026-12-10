@@ -78,8 +78,25 @@ function notesBelowSize(find, cell, headerRow) {
 
 export function parseWorkbook(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+  // 複数シートの場合は「グループ」「実施部数」の見出しがある部数表のシートを使う（表紙の申込書は飛ばす）
+  const toRows = (name) => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true });
+  const score = (rs) => {
+    let s = 0;
+    rs.slice(0, 40).forEach((row) => (row || []).forEach((v) => {
+      const t = norm(v);
+      if (t === 'グループ' || t === '実施部数') s += 2;
+      if (/^リビング京都/.test(t)) s += 1;
+      if (/^折込号/.test(t)) s += 1;
+    }));
+    return s;
+  };
+  let rows = toRows(wb.SheetNames[0]);
+  let best = score(rows);
+  wb.SheetNames.slice(1).forEach((name) => {
+    const rs = toRows(name);
+    const sc = score(rs);
+    if (sc > best) { rows = rs; best = sc; }
+  });
   const cell = (r, c) => (rows[r] && rows[r][c] != null ? rows[r][c] : null);
 
   // ラベルを探す（最初の15行の見出し部分）
@@ -96,7 +113,7 @@ export function parseWorkbook(arrayBuffer) {
   function valueOf(re) {
     const hit = find(re);
     if (!hit) return null;
-    const inline = hit.text.normalize('NFKC').split(/[:：]/).slice(1).join(':').replace(/[\s　]+/g, ' ').trim();
+    const inline = hit.text.split(/[:：]/).slice(1).join(':').replace(/[\s　]+/g, ' ').trim();
     if (inline) return inline;
     for (let c = hit.c + 1; c <= hit.c + 4; c++) {
       const v = cell(hit.r, c);
