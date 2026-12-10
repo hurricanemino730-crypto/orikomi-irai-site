@@ -4,7 +4,7 @@ import { toDate, normalizeSize, editionFrom } from './parse.js';
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['edition', 'orikomi_go', 'busu', 'tanka', 'nouhin_date', 'nouhin_busu', 'advertiser', 'chirashi', 'method', 'size', 'company', 'tantou', 'groups'],
+  required: ['edition', 'orikomi_go', 'busu', 'tanka', 'nouhin_date', 'nouhin_busu', 'advertiser', 'chirashi', 'method', 'size', 'company', 'tantou', 'notes', 'groups'],
   properties: {
     edition: { type: 'string', description: '左上の版名。例：リビング京都西南 → 西南' },
     orikomi_go: { type: 'string', description: '折込号。YYYY-MM-DD または M/D' },
@@ -18,6 +18,7 @@ const SCHEMA = {
     size: { type: 'string', description: 'サイズ（例：B4）' },
     company: { type: 'string', description: '御社名' },
     tantou: { type: 'string', description: 'ご担当者名' },
+    notes: { type: 'array', items: { type: 'string' }, description: 'サイズ欄の下から明細表までの間に書かれた指示（教室住所など）。1件ずつ。印刷済みの定型注意書き（※上記 必要事項…、2026年9月～ など）は除く。なければ空配列' },
     groups: {
       type: 'array',
       description: '明細表で「実施部数」欄に数字が書かれている行だけ',
@@ -76,6 +77,7 @@ export async function extractWithClaude(file, apiKey) {
     size: normalizeSize(j.size),
     company: j.company || '',
     tantou: j.tantou || '',
+    notes: Array.isArray(j.notes) ? j.notes.filter(Boolean) : [],
     groups,
   };
 }

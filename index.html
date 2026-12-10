@@ -47,13 +47,14 @@
       <label>サイズ
         <select name="size" id="sizeSel"></select>
       </label>
-      <label>配布方法（丸を付ける項目）
-        <select name="method" id="methodSel"></select>
-      </label>
+      <fieldset class="wide methods">
+        <legend>配布方法（通常の場合はチェックなし）</legend>
+        <div id="methodChecks"></div>
+      </fieldset>
       <label>申込部数<input type="number" name="busu" min="0"></label>
       <label>搬入日（納品日）<input type="date" name="nouhinDate"></label>
       <label>搬入部数（納品部数）<input type="number" name="nouhinBusu" min="0"></label>
-      <label class="wide">備考<textarea name="bikou" rows="2"></textarea></label>
+      <label class="wide">備考<textarea name="bikou" rows="3"></textarea></label>
     </form>
 
     <h3>配布グループ <small>右の依頼書のグループ番号をクリックしても追加・解除できます</small></h3>

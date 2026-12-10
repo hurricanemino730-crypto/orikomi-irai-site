@@ -9,7 +9,19 @@ const state = { groups: {}, fileBase: '' };
 
 // ---------- 選択肢 ----------
 $('#sizeSel').innerHTML = '<option value="">（未選択）</option>' + [...SIZES_A, ...SIZES_B].map((s) => `<option>${s}</option>`).join('');
-$('#methodSel').innerHTML = '<option value="">通常（丸なし）</option>' + METHODS.map((s) => `<option>${s}</option>`).join('');
+$('#methodChecks').innerHTML = METHODS.map((s) => `<label class="inline"><input type="checkbox" name="method" value="${s}"> ${s}</label>`).join('');
+
+// 申込書の配布方法（例：「戸建のみ」「飛出」「同配」）→ 依頼書のチェック項目
+function methodsFrom(text) {
+  const s = (text || '').normalize('NFKC').replace(/\s/g, '');
+  if (!s || /^通常$/.test(s)) return [];
+  const hit = [];
+  if (/戸建/.test(s)) hit.push('戸建');
+  if (/集合/.test(s)) hit.push('集合');
+  if (/同配|リビング/.test(s)) hit.push('リビング同配');
+  if (/飛[出び]/.test(s)) hit.push('飛出折込');
+  return hit;
+}
 
 // ---------- ユーティリティ ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +37,9 @@ function status(msg, kind = 'info') {
 }
 
 function values() {
-  const f = Object.fromEntries(new FormData(form));
+  const fd = new FormData(form);
+  const f = Object.fromEntries(fd);
+  f.methods = fd.getAll('method');
   f.withChirashi = form.withChirashi.checked;
   return f;
 }
@@ -40,12 +54,12 @@ function applyExtracted(x) {
   form.chirashi.value = x.chirashi || '';
   form.orikomiGo.value = ymd(x.orikomiGo);
   form.size.value = [...SIZES_A, ...SIZES_B].includes(x.size) ? x.size : '';
-  const m = METHODS.find((k) => (x.method || '').includes(k));
-  form.method.value = m || '';
+  const ms = methodsFrom(x.method);
+  form.querySelectorAll('input[name=method]').forEach((cb) => { cb.checked = ms.includes(cb.value); });
   form.busu.value = x.busu ?? '';
   form.nouhinDate.value = ymd(x.nouhinDate);
   form.nouhinBusu.value = x.nouhinBusu ?? '';
-  form.bikou.value = x.tanka ? `単価：${x.tanka}円` : '';
+  form.bikou.value = [...(x.notes || []), x.tanka ? `単価：${x.tanka}円` : ''].filter(Boolean).join('\n');
   state.groups = { ...x.groups };
   render();
 }
@@ -213,7 +227,7 @@ function render() {
   }).join('');
 
   const sizeCells = (list) => list.map((s, k) => `<td class="sz${k >= 5 ? ' small' : ''}">${circ(s.replace(/\d/, (n) => n), v.size === s)}</td>`).join('');
-  const methods = METHODS.map((m) => circ(m, v.method === m)).join('・');
+  const methods = METHODS.map((m) => (v.methods.includes(m) ? `<span class="chkw"><span class="chk">✔</span>${m}</span>` : m)).join('・');
 
   $('#sheet').innerHTML = `
   <div class="title"><span>配布物依頼書</span><span style="margin-left:6mm">(京都)</span></div>

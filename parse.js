@@ -49,6 +49,33 @@ export function editionFrom(text) {
   return '';
 }
 
+// サイズ欄の下（明細表の見出しまで）に書かれた住所などの指示を集める
+function notesBelowSize(find, cell, headerRow) {
+  const size = find(/^サイズ/);
+  if (!size) return [];
+  const company = find(/御社名/);
+  const lastCol = company && company.c > size.c ? company.c - 1 : size.c + 2;
+  const lastRow = headerRow > size.r ? headerRow - 1 : size.r + 3;
+  const notes = [];
+  for (let r = size.r + 1; r <= lastRow; r++) {
+    const parts = [];
+    for (let c = size.c; c <= lastCol; c++) {
+      const v = cell(r, c);
+      if (v == null || v instanceof Date || typeof v === 'number') continue;
+      const s = String(v).replace(/[\r\n]+/g, ' ').replace(/[ 　]+/g, ' ').trim();
+      if (!s || /^※/.test(s) || /^\d{4}年\d+月/.test(norm(s)) || /^(配布町丁|戸建部数|集合部数|地区|グループ|折込部数|実施部数|CD|No)$/.test(norm(s))) continue;
+      parts.push(s);
+    }
+    if (parts.length) notes.push(parts.join(' '));
+  }
+  // 「教室住所：」の次の行が続き（例：「梅津 集会室」）の場合はつなげる
+  return notes.reduce((acc, s) => {
+    if (acc.length && !/[:：]/.test(s) && /[:：]/.test(acc[acc.length - 1])) acc[acc.length - 1] += ' ' + s;
+    else acc.push(s);
+    return acc;
+  }, []);
+}
+
 export function parseWorkbook(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -123,6 +150,7 @@ export function parseWorkbook(arrayBuffer) {
       if (g && n && n > 0) out.groups[g] = n;
     }
   }
+  out.notes = notesBelowSize(find, cell, hr);
   if (!out.busu) out.busu = Object.values(out.groups).reduce((a, b) => a + b, 0) || null;
   return out;
 }

@@ -89,3 +89,8 @@ button:disabled { opacity: .6; cursor: wait; }
 }
 .frm .setg { font-weight: bold; font-style: italic; border-bottom: 1px solid #000; line-height: 1.1; display: inline-block; }
 .frm .total { font-size: 15pt; }
+.methods { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 0; }
+.methods legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.methods div { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.frm .chkw { position: relative; }
+.frm .chk { position: absolute; left: 50%; top: -3.2mm; transform: translateX(-50%); font-weight: bold; font-size: 12pt; line-height: 1; }
