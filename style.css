@@ -94,3 +94,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .methods div { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .frm .chkw { position: relative; }
 .frm .chk { position: absolute; left: 50%; top: -3.2mm; transform: translateX(-50%); font-weight: bold; font-size: 12pt; line-height: 1; }
+.ai { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); }
+.ai .ok { color: var(--ok); }
+.ai .err { color: var(--err); }

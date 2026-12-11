@@ -1,5 +1,6 @@
 import { LAYOUT, SET_GROUPS, MASTER, SIZES_A, SIZES_B, METHODS } from './data.js';
 import { parseWorkbook } from './parse.js';
+import { proxyUrl, testProxy, extractWithClaude } from './ai.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -79,15 +80,12 @@ async function handleFile(file) {
       return;
     }
     await showSource(file);
-    const key = $('#apiKey').value.trim();
-    if (!key) {
-      $('#aiBox').open = true;
-      status('PDF・画像を表示しました。AI読み取りを使う場合はAPIキーを入れてもう一度ファイルを選んでください。手入力でも作成できます。', 'warn');
+    if (!proxyUrl()) {
+      status('PDF・画像を表示しました。AI読み取りが未設定のため、原本を見ながら手入力してください。', 'warn');
       return;
     }
-    status('Claude で読み取り中です（30秒〜1分ほどかかります）…', 'info');
-    const { extractWithClaude } = await import('./ai.js');
-    const x = await extractWithClaude(file, key);
+    status('AIで読み取り中です（30秒〜1分ほどかかります）…', 'info');
+    const x = await extractWithClaude(file);
     applyExtracted(x);
     status(`AIで読み取りました（配布グループ ${Object.keys(x.groups).length} 件）。FAXは誤読の可能性があるので、必ず原本と見比べてください。`, 'warn');
   } catch (e) {
@@ -124,19 +122,28 @@ const drop = $('#drop');
 ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
 drop.addEventListener('drop', (e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); });
 
-// APIキーの保存（任意）
-try {
-  const saved = localStorage.getItem('anthropicKey');
-  if (saved) { $('#apiKey').value = saved; $('#saveKey').checked = true; }
-} catch { /* 保存できない環境 */ }
-function persistKey() {
+// ---------- AI読み取り（中継サーバー）の状態表示と接続テスト ----------
+try { localStorage.removeItem('anthropicKey'); } catch { /* 旧版で保存したキーを消す */ }
+async function runTest() {
+  const el = $('#aiState');
+  el.className = '';
+  el.textContent = '接続テスト中…';
   try {
-    if ($('#saveKey').checked) localStorage.setItem('anthropicKey', $('#apiKey').value.trim());
-    else localStorage.removeItem('anthropicKey');
-  } catch { /* noop */ }
+    const r = await testProxy();
+    if (r.ok) { el.textContent = `AI読み取り：使えます（① 中継サーバー OK ② API呼び出し OK／${r.model}）`; el.className = 'ok'; }
+    else { el.textContent = `AI読み取り：① 中継サーバー OK ② API呼び出し NG（${r.error}）`; el.className = 'err'; }
+  } catch (e) {
+    el.textContent = 'AI読み取り：① 中継サーバー NG（' + e.message + '）';
+    el.className = 'err';
+  }
 }
-$('#saveKey').addEventListener('change', persistKey);
-$('#apiKey').addEventListener('change', persistKey);
+if (proxyUrl()) {
+  $('#aiState').textContent = 'AI読み取り：設定済み（FAXのPDF・画像をドロップすると自動で読み取ります）';
+  $('#testBtn').hidden = false;
+  $('#testBtn').addEventListener('click', runTest);
+} else {
+  $('#aiState').textContent = 'AI読み取り：未設定（FAXのPDF・画像は手入力になります）';
+}
 
 // ---------- グループ編集 ----------
 function toggleGroup(g) {

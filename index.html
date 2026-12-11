@@ -20,16 +20,14 @@
     <h2>1. 折込申込書を読み込む</h2>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".xlsx,.xls,.pdf,.png,.jpg,.jpeg">
-      <span>ここにファイルをドロップ、またはクリックして選択<br><small>Excel（.xlsx）は自動で読み取ります。PDF・画像はAI読み取り（任意）または手入力。</small></span>
+      <span>ここにファイルをドロップ、またはクリックして選択<br><small>Excel（.xlsx）は自動で読み取ります。PDF・画像はAI読み取り（中継サーバー設定時）または手入力。</small></span>
     </label>
     <div id="status" class="status" hidden></div>
 
-    <details class="ai" id="aiBox">
-      <summary>FAX（PDF・画像）をAIで読み取る設定</summary>
-      <p>Anthropic の API キーを入れると、FAXのPDF・画像の内容を Claude が読み取って下の欄に入れます。キーはこのブラウザの中だけに保存されます。共用PCでは保存しないでください。</p>
-      <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
-      <label class="inline"><input type="checkbox" id="saveKey"> このブラウザに保存する</label>
-    </details>
+    <div class="ai" id="aiBox">
+      <span id="aiState">AI読み取り：確認中…</span>
+      <button type="button" id="testBtn" hidden>接続テスト</button>
+    </div>
 
     <div id="sourceView" class="source" hidden></div>
 
@@ -76,6 +74,7 @@
   </section>
 </main>
 
+<script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
