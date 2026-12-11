@@ -1,16 +1,15 @@
 // 配布物依頼書メーカー用 中継サーバー（Cloudflare Workers）
-// 会社の Anthropic API キーはこの Worker の Secret（ANTHROPIC_API_KEY）にだけ置きます。
-// サイトからは折込申込書（PDF・画像）だけを受け取り、決まった読み取り指示を付けて Claude に送り、結果の JSON だけを返します。
-// 任意の質問を Claude に中継する機能はありません。
+// 会社の OpenAI API キーはこの Worker の Secret（OPENAI_API_KEY）にだけ置きます。
+// サイトからは折込申込書（PDF・画像）だけを受け取り、決まった読み取り指示を付けて GPT に送り、結果の JSON だけを返します。
+// 任意の質問を GPT に中継する機能はありません。
 //
 // 設定（Settings → Variables and Secrets）
-//   Secret  ANTHROPIC_API_KEY  会社の Anthropic API キー（必須）
-//   Text    ANTHROPIC_MODEL    使うモデル（未設定なら claude-opus-5-5）
-//   Text    ALLOWED_ORIGINS    呼び出しを許可するサイト（カンマ区切り。未設定なら https://hurricanemino730-crypto.github.io）
+//   Secret  OPENAI_API_KEY   会社の OpenAI API キー（必須）
+//   Text    OPENAI_MODEL     使うモデル（未設定なら gpt-5）
+//   Text    ALLOWED_ORIGINS  呼び出しを許可するサイト（カンマ区切り。未設定なら https://hurricanemino730-crypto.github.io）
 
-const API_URL = 'https://api.anthropic.com/v1';
-const API_VERSION = '2026-10-21';
-const DEFAULT_MODEL = 'claude-opus-5-5';
+const API_URL = 'https://api.openai.com/v1';
+const DEFAULT_MODEL = 'gpt-5';
 const DEFAULT_ORIGINS = 'https://hurricanemino730-crypto.github.io';
 const MAX_BASE64 = 20 * 1024 * 1024; // 約15MBのファイルまで
 
@@ -70,9 +69,8 @@ function json(body, status, origin) {
 
 function apiHeaders(env) {
   return {
-    'x-api-key': env.ANTHROPIC_API_KEY,
-    'anthropic-version': API_VERSION,
-    'content-type': 'application/json',
+    Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+    'Content-Type': 'application/json',
   };
 }
 
@@ -94,11 +92,11 @@ export default {
     }
     if (!okOrigin) return json({ ok: false, error: 'このサイトからの呼び出しは許可されていません' }, 403, '');
 
-    const model = env.ANTHROPIC_MODEL || DEFAULT_MODEL;
+    const model = env.OPENAI_MODEL || DEFAULT_MODEL;
 
     // 接続テスト：キーとモデルが使えるかを確認（料金はかかりません）
     if (url.pathname === '/health' && request.method === 'GET') {
-      if (!env.ANTHROPIC_API_KEY) return json({ ok: false, step: 1, error: 'ANTHROPIC_API_KEY が登録されていません' }, 200, okOrigin);
+      if (!env.OPENAI_API_KEY) return json({ ok: false, step: 1, error: 'OPENAI_API_KEY が登録されていません' }, 200, okOrigin);
       const res = await fetch(`${API_URL}/models/${encodeURIComponent(model)}`, { headers: apiHeaders(env) });
       if (!res.ok) return json({ ok: false, step: 2, model, error: await apiError(res) }, 200, okOrigin);
       return json({ ok: true, model }, 200, okOrigin);
@@ -106,7 +104,7 @@ export default {
 
     // 申込書の読み取り
     if (url.pathname === '/extract' && request.method === 'POST') {
-      if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: '中継サーバーに API キーが登録されていません' }, 500, okOrigin);
+      if (!env.OPENAI_API_KEY) return json({ ok: false, error: '中継サーバーに API キーが登録されていません' }, 500, okOrigin);
       let body;
       try { body = await request.json(); } catch { return json({ ok: false, error: '送信データが読めません' }, 400, okOrigin); }
       const mediaType = String(body.media_type || '');
@@ -115,25 +113,34 @@ export default {
       if (!data || data.length > MAX_BASE64) return json({ ok: false, error: 'ファイルが空か、大きすぎます（15MBまで）' }, 400, okOrigin);
 
       const media = mediaType === 'application/pdf'
-        ? { type: 'document', source: { type: 'base64', media_type: mediaType, data } }
-        : { type: 'image', source: { type: 'base64', media_type: mediaType, data } };
+        ? { type: 'input_file', filename: 'orikomi.pdf', file_data: `data:${mediaType};base64,${data}` }
+        : { type: 'input_image', image_url: `data:${mediaType};base64,${data}` };
 
-      const res = await fetch(`${API_URL}/messages`, {
+      const res = await fetch(`${API_URL}/responses`, {
         method: 'POST',
-        headers: { ...apiHeaders(env), 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+        headers: apiHeaders(env),
         body: JSON.stringify({
           model,
-          max_tokens: 16000,
-          fallbacks: 'default',
-          output_config: { format: { type: 'json_schema', schema: SCHEMA } },
-          messages: [{ role: 'user', content: [media, { type: 'text', text: PROMPT }] }],
+          input: [{ role: 'user', content: [media, { type: 'input_text', text: PROMPT }] }],
+          text: { format: { type: 'json_schema', name: 'orikomi_order', strict: true, schema: SCHEMA } },
         }),
       });
       if (!res.ok) return json({ ok: false, error: 'AIの呼び出しに失敗しました：' + (await apiError(res)) }, 502, okOrigin);
-      const msg = await res.json();
-      if (msg.stop_reason === 'refusal') return json({ ok: false, error: '読み取りが拒否されました。手入力してください。' }, 200, okOrigin);
-      if (msg.stop_reason === 'max_tokens') return json({ ok: false, error: '読み取り結果が長すぎて途中で切れました。手入力してください。' }, 200, okOrigin);
-      const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+      const out = await res.json();
+      if (out.status === 'incomplete') {
+        const why = out.incomplete_details && out.incomplete_details.reason;
+        return json({ ok: false, error: `読み取りが途中で止まりました（${why || '理由不明'}）。手入力してください。` }, 200, okOrigin);
+      }
+      let text = '';
+      let refusal = '';
+      (out.output || []).forEach((item) => {
+        if (item.type !== 'message') return;
+        (item.content || []).forEach((c) => {
+          if (c.type === 'output_text') text += c.text;
+          if (c.type === 'refusal') refusal += c.refusal;
+        });
+      });
+      if (refusal) return json({ ok: false, error: '読み取りが拒否されました。手入力してください。' }, 200, okOrigin);
       try {
         return json({ ok: true, result: JSON.parse(text) }, 200, okOrigin);
       } catch {

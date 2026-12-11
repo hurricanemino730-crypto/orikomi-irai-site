@@ -1,6 +1,6 @@
 import { LAYOUT, SET_GROUPS, MASTER, SIZES_A, SIZES_B, METHODS } from './data.js';
 import { parseWorkbook } from './parse.js';
-import { proxyUrl, testProxy, extractWithClaude } from './ai.js';
+import { proxyUrl, testProxy, extractWithGPT } from './ai.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -85,7 +85,7 @@ async function handleFile(file) {
       return;
     }
     status('AIで読み取り中です（30秒〜1分ほどかかります）…', 'info');
-    const x = await extractWithClaude(file);
+    const x = await extractWithGPT(file);
     applyExtracted(x);
     status(`AIで読み取りました（配布グループ ${Object.keys(x.groups).length} 件）。FAXは誤読の可能性があるので、必ず原本と見比べてください。`, 'warn');
   } catch (e) {
