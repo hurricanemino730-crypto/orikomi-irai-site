@@ -24,7 +24,7 @@ Worker の「Settings」→「Variables and Secrets」で次を追加し、保�
 | Text（任意） | `ALLOWED_ORIGINS` | サイトのURL（未設定なら `https://hurricanemino730-crypto.github.io`） |
 
 ## 4. サイトにURLを設定する
-1. Worker の画面に表示されるURL（`https://orikomi-proxy.○○○.workers.dev`）をコピー
+1. Worker の画面に表示されるURL（例：`https://○○○.○○○.workers.dev`）をコピー
 2. リポジトリの `config.js` を開き、`window.ORIKOMI_PROXY_URL = "コピーしたURL";` に書き換えて保存（Commit）
 3. 1〜2分後にサイトを開く（Cmd+Shift+R）。「AI読み取り：設定済み」と表示されていれば完了です
 4. 「接続テスト」を押して「② API呼び出し OK」になることを確認（接続テストに料金はかかりません）
